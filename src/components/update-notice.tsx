@@ -10,10 +10,10 @@ import { ThemedView } from './themed-view';
 
 type GitHubRelease = {
   tag_name?: string;
-  assets?: Array<{
+  assets?: {
     name?: string;
     browser_download_url?: string;
-  }>;
+  }[];
 };
 
 type AvailableUpdate = {
@@ -83,7 +83,7 @@ export function UpdateNotice() {
         accessibilityRole="button"
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}
         onPress={() => {
-          void Linking.openURL(update.downloadUrl);
+          void Linking.openURL(update.downloadUrl).catch(() => undefined);
         }}>
         <ThemedText style={styles.buttonText}>Update herunterladen</ThemedText>
       </Pressable>
