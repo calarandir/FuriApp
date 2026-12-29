@@ -1,6 +1,6 @@
 # FuriApp
 
-FuriApp is a new Android-first mobile app built with Expo, React Native, and TypeScript. The same codebase can target iOS later.
+FuriApp is an Android-first mobile app built with Expo, React Native, and TypeScript. The same codebase can target iOS later.
 
 ## Start developing
 
@@ -21,7 +21,7 @@ npm run typecheck
 npm test -- --ci
 ```
 
-GitHub Actions runs these checks for pull requests and pushes to `main`. `npm run check` runs all three locally.
+GitHub Actions runs these checks on every push to a non-main branch and for pull requests targeting `main`.
 
 ## Project structure
 
@@ -34,11 +34,26 @@ GitHub Actions runs these checks for pull requests and pushes to `main`. `npm ru
 
 `AGENTS.md` contains project-specific guidance for AI coding assistants, including Expo SDK 58 commands and documentation workflow.
 
-## Builds and releases
+## Android builds, updates, and releases
 
-Android builds use Expo Build (EAS Build). The permanent Android application ID is `com.calarandir.furiapp`. Build profiles are defined in `eas.json`: `preview` creates an installable APK for internal testing, and `production` creates a store-ready build with automatic build-number increments.
+The permanent Android application ID is `com.calarandir.furiapp`. The EAS `preview` profile creates a signed, installable APK. Its Android build number is incremented remotely by EAS.
 
-Before the first cloud build, the repository must be linked to an Expo project (`extra.eas.projectId`) and an Expo account must be connected. This one-time initialization and the first build still require Expo account access; no credentials or access tokens belong in the repository. Store submission will be configured separately.
+### Publish a new version
+
+1. Increase `expo.version` in `app.json` (for example, from `1.0.0` to `1.0.1`) and commit the change to `main`.
+2. Open **Actions → Android release → Run workflow**.
+3. Enter the same version without the leading `v`, for example `1.0.1`.
+4. The workflow checks the version, runs lint, TypeScript and tests, builds the signed APK with EAS, and publishes a public GitHub Release named `v1.0.1` with the APK attached.
+
+The workflow must be started from `main`. It stops before building if the version does not match `app.json` or the release tag already exists.
+
+### Install updates
+
+On Android, FuriApp checks the latest public GitHub Release when the home screen opens. If a newer version with an APK is available, the app displays an update notice. Tapping the download button opens the APK download; Android then asks the user to confirm installation. Depending on Android settings, the browser may need permission to install unknown apps.
+
+Android does not permit an ordinary app to silently install another APK. The update must use the Android package installer and user confirmation. Updates also require the APK to be signed with the same EAS Android signing key as the installed app. Keep using the same EAS project and signing credentials for every release.
+
+The public release feed is read without a GitHub token. The repository and its releases are currently public.
 
 ## License
 
