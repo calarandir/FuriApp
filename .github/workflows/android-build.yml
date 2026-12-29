@@ -1,9 +1,6 @@
 name: Android preview APK
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -59,7 +56,6 @@ jobs:
             if (!build?.id) throw new Error("EAS did not return an Android build ID.");
             process.stdout.write(build.id);
           ')"
-          echo "EAS_BUILD_ID=$BUILD_ID" >> "$GITHUB_ENV"
           npx --yes eas-cli@latest build:view "$BUILD_ID" --json > eas-build-details.json
           BUILD_URL="$(node -e '
             const fs = require("node:fs");
@@ -72,7 +68,6 @@ jobs:
           mkdir -p dist
           curl --fail --location --retry 3 "$BUILD_URL" --output dist/FuriApp-preview.apk
           test -s dist/FuriApp-preview.apk
-          echo "APK downloaded successfully."
 
       - name: Upload APK to GitHub Actions
         uses: actions/upload-artifact@v6

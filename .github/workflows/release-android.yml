@@ -1,0 +1,119 @@
+name: Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Neue App-Version im Format MAJOR.MINOR.PATCH (z. B. 1.0.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Test, build, and publish Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify release version
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          SOURCE_REF: ${{ github.ref }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const version = process.env.RELEASE_VERSION.trim().replace(/^v/, '');
+          if (process.env.SOURCE_REF !== 'refs/heads/main') {
+            throw new Error('Releases must be started from the main branch.');
+          }
+          if (!/^\d+\.\d+\.\d+$/.test(version)) {
+            throw new Error('Enter the version as MAJOR.MINOR.PATCH, for example 1.0.1.');
+          }
+          const appVersion = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.version;
+          if (appVersion !== version) {
+            throw new Error(`Input version ${version} does not match app.json version ${appVersion}.`);
+          }
+          fs.writeFileSync(process.env.GITHUB_ENV, `RELEASE_VERSION=${version}\nRELEASE_TAG=v${version}\n`, { flag: 'a' });
+          console.log(`Preparing FuriApp ${version}`);
+          NODE
+          if git ls-remote --exit-code --tags origin "refs/tags/v${RELEASE_VERSION#v}" >/dev/null 2>&1; then
+            echo "::error::Release tag v${RELEASE_VERSION} already exists."
+            exit 1
+          fi
+
+      - name: Run lint
+        run: npm run lint
+
+      - name: Check TypeScript
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm test -- --ci
+
+      - name: Verify Expo authentication
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::The EXPO_TOKEN repository secret is missing."
+            exit 1
+          fi
+          npx --yes eas-cli@latest whoami
+
+      - name: Build signed Android APK
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_NO_VCS: "1"
+        run: npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --wait --json > eas-build.json
+
+      - name: Download the completed APK
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          BUILD_ID="$(node -e '
+            const fs = require("node:fs");
+            const data = JSON.parse(fs.readFileSync("eas-build.json", "utf8"));
+            const builds = Array.isArray(data) ? data : (data.builds ?? [data]);
+            const build = builds.find(item => String(item.platform).toLowerCase() === "android") ?? builds[0];
+            if (!build?.id) throw new Error("EAS did not return an Android build ID.");
+            process.stdout.write(build.id);
+          ')"
+          npx --yes eas-cli@latest build:view "$BUILD_ID" --json > eas-build-details.json
+          BUILD_URL="$(node -e '
+            const fs = require("node:fs");
+            const data = JSON.parse(fs.readFileSync("eas-build-details.json", "utf8"));
+            const build = data.build ?? data;
+            const url = build.artifacts?.buildUrl;
+            if (!url) throw new Error("EAS build details contain no APK download URL.");
+            process.stdout.write(url);
+          ')"
+          mkdir -p dist
+          curl --fail --location --retry 3 "$BUILD_URL" --output dist/FuriApp.apk
+          test -s dist/FuriApp.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$RELEASE_TAG" dist/FuriApp.apk \
+            --target "$GITHUB_SHA" \
+            --title "FuriApp $RELEASE_VERSION" \
+            --generate-notes
