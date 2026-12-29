@@ -36,7 +36,9 @@ GitHub Actions runs these checks for pull requests and pushes to `main`. `npm ru
 
 ## Builds and releases
 
-Android builds use Expo Build (EAS Build). The permanent Android application ID is `com.calarandir.furiapp`. Build profiles are defined in `eas.json`: `preview` creates an installable APK for internal testing, and `production` creates a store-ready build with automatic build-number increments.\n\nBefore the first cloud build, the repository must be linked to an Expo project (`extra.eas.projectId`) and an Expo account must be connected. This one-time initialization and the first build still require Expo account access; no credentials or access tokens belong in the repository. Store submission will be configured separately.
+Android builds use Expo Build (EAS Build). The permanent Android application ID is `com.calarandir.furiapp`. Build profiles are defined in `eas.json`: `preview` creates an installable APK for internal testing, and `production` creates a store-ready build with automatic build-number increments.
+
+Before the first cloud build, the repository must be linked to an Expo project (`extra.eas.projectId`) and an Expo account must be connected. This one-time initialization and the first build still require Expo account access; no credentials or access tokens belong in the repository. Store submission will be configured separately.
 
 ## License
 
