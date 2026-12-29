@@ -1,0 +1,84 @@
+name: Android preview APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build installable Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Verify Expo authentication
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::The EXPO_TOKEN repository secret is missing."
+            exit 1
+          fi
+          npx --yes eas-cli@latest whoami
+
+      - name: Start and wait for EAS Android preview build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          npx --yes eas-cli@latest build \
+            --platform android \
+            --profile preview \
+            --non-interactive \
+            --wait \
+            --json > eas-build.json
+
+      - name: Download the completed APK
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          BUILD_ID="$(node -e '
+            const fs = require("node:fs");
+            const data = JSON.parse(fs.readFileSync("eas-build.json", "utf8"));
+            const builds = Array.isArray(data) ? data : (data.builds ?? [data]);
+            const build = builds.find(item => String(item.platform).toLowerCase() === "android") ?? builds[0];
+            if (!build?.id) throw new Error("EAS did not return an Android build ID.");
+            process.stdout.write(build.id);
+          ')"
+          echo "EAS_BUILD_ID=$BUILD_ID" >> "$GITHUB_ENV"
+          npx --yes eas-cli@latest build:view "$BUILD_ID" --json > eas-build-details.json
+          BUILD_URL="$(node -e '
+            const fs = require("node:fs");
+            const data = JSON.parse(fs.readFileSync("eas-build-details.json", "utf8"));
+            const build = data.build ?? data;
+            const url = build.artifacts?.buildUrl;
+            if (!url) throw new Error("EAS build details contain no APK download URL.");
+            process.stdout.write(url);
+          ')"
+          mkdir -p dist
+          curl --fail --location --retry 3 "$BUILD_URL" --output dist/FuriApp-preview.apk
+          test -s dist/FuriApp-preview.apk
+          echo "APK downloaded successfully."
+
+      - name: Upload APK to GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: FuriApp-preview-apk
+          path: dist/FuriApp-preview.apk
+          if-no-files-found: error
+          retention-days: 14
