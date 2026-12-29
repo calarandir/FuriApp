@@ -45,13 +45,7 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           EAS_NO_VCS: "1"
-        run: |
-          npx --yes eas-cli@latest build \\
-            --platform android \\
-            --profile preview \\
-            --non-interactive \\
-            --wait \\
-            --json > eas-build.json
+        run: npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --wait --json > eas-build.json
 
       - name: Download the completed APK
         env:
