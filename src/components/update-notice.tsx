@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { Platform, Pressable, StyleSheet } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { isVersionNewer } from '@/utils/version';
@@ -10,7 +10,6 @@ import { ThemedView } from './themed-view';
 
 type GitHubRelease = {
   tag_name?: string;
-  html_url?: string;
   assets?: Array<{
     name?: string;
     browser_download_url?: string;
@@ -30,7 +29,7 @@ export function UpdateNotice() {
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
-    if (process.env.EXPO_OS !== 'android') {
+    if (Platform.OS !== 'android') {
       setChecking(false);
       return;
     }
