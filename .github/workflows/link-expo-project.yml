@@ -16,7 +16,7 @@ jobs:
   link:
     name: Link repository to Expo
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -25,6 +25,10 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 26
+          cache: npm
+
+      - name: Install project dependencies
+        run: npm ci
 
       - name: Link Expo project
         env:
@@ -36,11 +40,14 @@ jobs:
           fi
           npx --yes eas-cli@latest init --force --non-interactive
 
+      - name: Validate Expo configuration
+        run: npx expo config --type public
+
       - name: Create pull request with Expo project ID
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          branch: automation/link-expo-project
+          branch: automation/link-expo-project-id
           delete-branch: true
           commit-message: "chore: link Expo project"
           title: "Link FuriApp to Expo"
