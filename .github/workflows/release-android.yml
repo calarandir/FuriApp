@@ -1,15 +1,18 @@
 name: Android release
 
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Neue App-Version im Format MAJOR.MINOR.PATCH (z. B. 1.0.1)"
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: android-release-${{ github.ref }}
+  group: android-release
   cancel-in-progress: false
 
 jobs:
@@ -20,8 +23,6 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -34,21 +35,29 @@ jobs:
 
       - name: Verify release version
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          SOURCE_REF: ${{ github.ref }}
         run: |
           node <<'NODE'
           const fs = require('node:fs');
-          const tag = process.env.RELEASE_TAG;
-          const version = tag.replace(/^v/, '');
+          const version = process.env.RELEASE_VERSION.trim().replace(/^v/, '');
+          if (process.env.SOURCE_REF !== 'refs/heads/main') {
+            throw new Error('Releases must be started from the main branch.');
+          }
           if (!/^\d+\.\d+\.\d+$/.test(version)) {
-            throw new Error(`Invalid release tag: ${tag}. Expected vMAJOR.MINOR.PATCH.`);
+            throw new Error('Enter the version as MAJOR.MINOR.PATCH, for example 1.0.1.');
           }
           const appVersion = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.version;
           if (appVersion !== version) {
-            throw new Error(`Tag version ${version} does not match app.json version ${appVersion}.`);
+            throw new Error(`Input version ${version} does not match app.json version ${appVersion}.`);
           }
-          console.log(`Releasing FuriApp ${version}`);
+          fs.writeFileSync(process.env.GITHUB_ENV, `RELEASE_VERSION=${version}\nRELEASE_TAG=v${version}\n`, { flag: 'a' });
+          console.log(`Preparing FuriApp ${version}`);
           NODE
+          if git ls-remote --exit-code --tags origin "refs/tags/v${RELEASE_VERSION}" >/dev/null 2>&1; then
+            echo "::error::Release tag v${RELEASE_VERSION} already exists."
+            exit 1
+          fi
 
       - name: Run lint
         run: npm run lint
@@ -103,10 +112,8 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          VERSION="${RELEASE_TAG#v}"
           gh release create "$RELEASE_TAG" dist/FuriApp.apk \
-            --verify-tag \
-            --title "FuriApp $VERSION" \
+            --target "$GITHUB_SHA" \
+            --title "FuriApp $RELEASE_VERSION" \
             --generate-notes
