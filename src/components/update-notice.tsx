@@ -26,13 +26,10 @@ const LATEST_RELEASE_URL =
 
 export function UpdateNotice() {
   const [update, setUpdate] = useState<AvailableUpdate | null>(null);
-  const [checking, setChecking] = useState(true);
+  const [checking, setChecking] = useState(Platform.OS === 'android');
 
   useEffect(() => {
-    if (Platform.OS !== 'android') {
-      setChecking(false);
-      return;
-    }
+    if (Platform.OS !== 'android') return;
 
     let active = true;
     const currentVersion = Constants.expoConfig?.version ?? '0.0.0';
