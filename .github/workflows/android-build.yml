@@ -44,6 +44,7 @@ jobs:
       - name: Start and wait for EAS Android preview build
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_NO_VCS: "1"
         run: |
           npx --yes eas-cli@latest build \
             --platform android \
