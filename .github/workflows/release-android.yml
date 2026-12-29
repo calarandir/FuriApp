@@ -54,7 +54,7 @@ jobs:
           fs.writeFileSync(process.env.GITHUB_ENV, `RELEASE_VERSION=${version}\nRELEASE_TAG=v${version}\n`, { flag: 'a' });
           console.log(`Preparing FuriApp ${version}`);
           NODE
-          if git ls-remote --exit-code --tags origin "refs/tags/v${RELEASE_VERSION}" >/dev/null 2>&1; then
+          if git ls-remote --exit-code --tags origin "refs/tags/v${RELEASE_VERSION#v}" >/dev/null 2>&1; then
             echo "::error::Release tag v${RELEASE_VERSION} already exists."
             exit 1
           fi
