@@ -46,11 +46,11 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           EAS_NO_VCS: "1"
         run: |
-          npx --yes eas-cli@latest build \
-            --platform android \
-            --profile preview \
-            --non-interactive \
-            --wait \
+          npx --yes eas-cli@latest build \\
+            --platform android \\
+            --profile preview \\
+            --non-interactive \\
+            --wait \\
             --json > eas-build.json
 
       - name: Download the completed APK
@@ -81,7 +81,7 @@ jobs:
           echo "APK downloaded successfully."
 
       - name: Upload APK to GitHub Actions
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: FuriApp-preview-apk
           path: dist/FuriApp-preview.apk
